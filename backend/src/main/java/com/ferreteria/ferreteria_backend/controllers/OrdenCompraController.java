@@ -1,120 +1,131 @@
 package com.ferreteria.ferreteria_backend.controllers;
 
+import com.ferreteria.ferreteria_backend.dtos.*;
 import com.ferreteria.ferreteria_backend.entities.*;
 import com.ferreteria.ferreteria_backend.repositories.*;
-import com.ferreteria.ferreteria_backend.dtos.*; // ¡Aquí importamos tus nuevos DTOs!
-
+import com.ferreteria.ferreteria_backend.services.InventarioService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
-// ¡Aquí importamos las herramientas nativas de Java que faltaban!
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/ordenes")
-@CrossOrigin(origins = "*")
 public class OrdenCompraController {
 
     @Autowired private OrdenCompraRepository ordenRepo;
     @Autowired private LoteAlmacenRepository loteRepo;
     @Autowired private ProductoRepository productoRepo;
-    
-    // ¡Aquí inyectamos el repo del proveedor que nos pedía el compilador!
-    @Autowired private ProveedorRepository proveedorRepo; 
+    @Autowired private ProveedorRepository proveedorRepo;
+    @Autowired private InventarioService inventarioService;
 
-    // Endpoint para poblar el Frontend (Pestaña "Órdenes en Tránsito")
     @GetMapping("/pendientes")
     public List<OrdenCompra> obtenerPendientes() {
         return ordenRepo.findByEstado("ENVIADA");
     }
 
-    // EL MOTOR DE AUTOMATIZACIÓN (RECIBIR ORDEN)
     @PostMapping("/{id}/recibir")
     @Transactional
-    public ResponseEntity<?> recibirOrden(@PathVariable Integer id) {
-        return ordenRepo.findById(id).map(orden -> {
-            
-            if (!orden.getEstado().equals("ENVIADA")) {
-                return ResponseEntity.badRequest().body("La orden no está en tránsito.");
+    public ResponseEntity<Map<String, String>> recibirOrden(@PathVariable Integer id) {
+        OrdenCompra orden = ordenRepo.findByIdForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Orden de compra no encontrada."));
+
+        if (!"ENVIADA".equals(orden.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La orden no está en tránsito o ya fue recibida.");
+        }
+
+        if (orden.getDetalles() == null || orden.getDetalles().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La orden no contiene artículos para recibir.");
+        }
+
+        orden.setEstado("COMPLETADA");
+        orden.setFechaRecepcion(LocalDateTime.now());
+
+        for (DetalleOrdenCompra detalle : orden.getDetalles()) {
+            BigDecimal cantidad = detalle.getCantidadSolicitada();
+            BigDecimal precio = detalle.getPrecioUnitarioEsperado();
+            if (cantidad == null || cantidad.compareTo(BigDecimal.ZERO) <= 0
+                    || precio == null || precio.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cantidad o precio inválido en un renglón de la orden.");
             }
 
-            // 1. Cerramos la orden
-            orden.setEstado("COMPLETADA");
-            orden.setFechaRecepcion(LocalDateTime.now());
+            detalle.setCantidadRecibida(cantidad);
 
-            // 2. Procesamos cada artículo y lo inyectamos al inventario
-            for (DetalleOrdenCompra detalle : orden.getDetalles()) {
-                
-                detalle.setCantidadRecibida(detalle.getCantidadSolicitada());
+            LoteAlmacen nuevoLote = new LoteAlmacen();
+            nuevoLote.setProducto(detalle.getProducto());
+            nuevoLote.setProveedor(orden.getProveedor());
+            nuevoLote.setCantidadInicial(cantidad);
+            nuevoLote.setCantidadDisponible(cantidad);
+            nuevoLote.setPrecioCompra(precio);
+            loteRepo.save(nuevoLote);
 
-                // ¡NACE UN NUEVO LOTE AUTOMÁTICAMENTE!
-                LoteAlmacen nuevoLote = new LoteAlmacen();
-                nuevoLote.setProducto(detalle.getProducto());
-                nuevoLote.setProveedor(orden.getProveedor());
-                nuevoLote.setCantidadInicial(detalle.getCantidadRecibida());
-                nuevoLote.setCantidadDisponible(detalle.getCantidadRecibida());
-                nuevoLote.setPrecioCompra(detalle.getPrecioUnitarioEsperado());
-                
-                loteRepo.save(nuevoLote);
+            inventarioService.agregarStock(detalle.getProducto().getIdProducto(), cantidad);
+        }
 
-                // 3. Actualizamos el Stock Global del catálogo
-                Producto p = detalle.getProducto();
-                p.setStockTotal(p.getStockTotal().add(detalle.getCantidadRecibida()));
-                productoRepo.save(p);
-            }
-
-            ordenRepo.save(orden);
-            
-            Map<String, String> response = new HashMap<>();
-            response.put("mensaje", "Orden recibida e inventario actualizado con éxito.");
-            return ResponseEntity.ok(response);
-            
-        }).orElse(ResponseEntity.notFound().build());
+        ordenRepo.save(orden);
+        return ResponseEntity.ok(Map.of("mensaje", "Orden recibida e inventario actualizado con éxito."));
     }
 
-    // EL MOTOR DE CREACIÓN (CARRITO DE COMPRAS)
     @PostMapping("/crear")
     @Transactional
-    public ResponseEntity<?> crearOrdenNueva(@RequestBody OrdenNuevaDTO request) {
-        // 1. Buscamos al proveedor en la base de datos
-        Proveedor prov = proveedorRepo.findById(request.getIdProveedor()).orElseThrow();
-        
+    public ResponseEntity<Map<String, Object>> crearOrdenNueva(@RequestBody OrdenNuevaDTO request) {
+        if (request == null || request.getIdProveedor() == null
+                || request.getDetalles() == null || request.getDetalles().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Proveedor y al menos un artículo son obligatorios.");
+        }
+
+        Proveedor prov = proveedorRepo.findById(request.getIdProveedor())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Proveedor no encontrado."));
+
         OrdenCompra nuevaOrden = new OrdenCompra();
         nuevaOrden.setProveedor(prov);
-        nuevaOrden.setEstado("ENVIADA"); 
-        
+        nuevaOrden.setEstado("ENVIADA");
+
         List<DetalleOrdenCompra> listaDetalles = new ArrayList<>();
         BigDecimal granTotal = BigDecimal.ZERO;
 
-        // 2. Procesamos cada producto del "carrito"
         for (DetalleNuevoDTO dto : request.getDetalles()) {
-            Producto prod = productoRepo.findById(dto.getIdProducto()).orElseThrow();
-            
+            if (dto == null || dto.getIdProducto() == null
+                    || dto.getCantidad() == null || dto.getCantidad().compareTo(BigDecimal.ZERO) <= 0
+                    || dto.getPrecioUnitario() == null || dto.getPrecioUnitario().compareTo(BigDecimal.ZERO) < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cada renglón requiere producto, cantidad (> 0) y precio (>= 0).");
+            }
+
+            Producto prod = productoRepo.findById(dto.getIdProducto())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado."));
+
             DetalleOrdenCompra det = new DetalleOrdenCompra();
             det.setOrdenCompra(nuevaOrden);
             det.setProducto(prod);
             det.setCantidadSolicitada(dto.getCantidad());
             det.setPrecioUnitarioEsperado(dto.getPrecioUnitario());
-            
-            BigDecimal subtotal = dto.getCantidad().multiply(dto.getPrecioUnitario());
+
+            BigDecimal subtotal = dto.getCantidad().multiply(dto.getPrecioUnitario()).setScale(2, RoundingMode.HALF_UP);
             det.setSubtotal(subtotal);
             granTotal = granTotal.add(subtotal);
-            
+
             listaDetalles.add(det);
         }
 
-        // 3. Ensamblamos y guardamos todo en cascada
         nuevaOrden.setDetalles(listaDetalles);
-        nuevaOrden.setTotalEstimado(granTotal);
-        ordenRepo.save(nuevaOrden);
+        nuevaOrden.setTotalEstimado(granTotal.setScale(2, RoundingMode.HALF_UP));
+        OrdenCompra guardada = ordenRepo.save(nuevaOrden);
 
-        return ResponseEntity.ok().body("{\"mensaje\": \"Orden generada exitosamente\"}");
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("mensaje", "Orden generada exitosamente.");
+        respuesta.put("idOrden", guardada.getIdOrden());
+        respuesta.put("totalEstimado", guardada.getTotalEstimado());
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
     }
 }

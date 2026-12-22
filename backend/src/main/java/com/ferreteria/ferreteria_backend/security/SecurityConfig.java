@@ -83,17 +83,17 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/productos/**", "/api/categorias/**")
                     .hasAnyRole("ADMIN", "CAJERO", "ALMACENISTA")
 
-                // Registro de ventas desde POS
-                .requestMatchers(HttpMethod.POST, "/api/ventas", "/api/ventas/detalles")
+                // Registro de ventas desde POS (incluye endpoint atómico)
+                .requestMatchers(HttpMethod.POST, "/api/ventas", "/api/ventas/detalles", "/api/ventas/completa")
                     .hasAnyRole("ADMIN", "CAJERO")
 
-                // Gestión de stock, lotes y proveedores
-                .requestMatchers("/api/lotes/**", "/api/proveedores/**")
+                // Gestión de stock, lotes, proveedores y órdenes de compra
+                .requestMatchers("/api/lotes/**", "/api/proveedores/**", "/api/ordenes/**")
                     .hasAnyRole("ADMIN", "ALMACENISTA")
                 .requestMatchers("/api/productos/**", "/api/categorias/**")
                     .hasAnyRole("ADMIN", "ALMACENISTA")
 
-                // Usuarios, roles, historial de ventas y cualquier otra ruta (ej. órdenes hasta Tanda 2)
+                // Usuarios, roles, historial de ventas y cualquier otra ruta
                 .requestMatchers("/api/usuarios/**", "/api/roles/**", "/api/ventas/**")
                     .hasRole("ADMIN")
                 .anyRequest().hasRole("ADMIN")

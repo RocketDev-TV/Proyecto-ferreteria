@@ -11,11 +11,13 @@ import com.ferreteria.ferreteria_backend.services.InventarioService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 @RestController
@@ -34,30 +36,46 @@ public class DetalleVentaController {
 
     @PostMapping
     @Transactional
-    public ResponseEntity<DetalleVenta> crearDetalle(@RequestBody DetalleVentaDTO dto) {
-        if (dto == null || dto.idVenta() == null || dto.idProducto() == null || !esPositivo(dto.cantidad())) {
+    public ResponseEntity<DetalleVenta> crearDetalle(@RequestBody DetalleVentaDTO dto, Authentication auth) {
+        if (dto == null || dto.idVenta() == null || dto.idProducto() == null
+                || dto.cantidad() == null || dto.cantidad().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Venta, producto y cantidad (> 0) son obligatorios.");
         }
 
         HistorialVenta venta = ventaRepository.findById(dto.idVenta())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venta no encontrada."));
+
+        boolean esAdmin = auth != null && auth.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (auth == null || (!esAdmin && !venta.getUsuario().getNombreUsuario().equals(auth.getName()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes agregar artículos a una venta de otro usuario.");
+        }
+
+        BigDecimal costoUnitarioPeps = inventarioService.descontarStockPeps(dto.idProducto(), dto.cantidad());
         Producto producto = productoRepository.findById(dto.idProducto())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado."));
 
-        inventarioService.descontarStock(dto.idProducto(), dto.cantidad());
+        BigDecimal precioUnitario = producto.getPrecioVentaAct();
+        if (precioUnitario == null || precioUnitario.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Precio de venta inválido para el producto.");
+        }
+
+        BigDecimal subtotal = precioUnitario.multiply(dto.cantidad()).setScale(2, RoundingMode.HALF_UP);
 
         DetalleVenta detalle = new DetalleVenta();
         detalle.setVenta(venta);
         detalle.setProducto(producto);
         detalle.setCantidad(dto.cantidad());
-        detalle.setPrecioUnitario(dto.precioUnitario());
-        detalle.setPrecioCompraHistorico(dto.precioCompraHistorico());
-        detalle.setSubtotal(dto.subtotal());
+        detalle.setPrecioUnitario(precioUnitario);
+        detalle.setPrecioCompraHistorico(costoUnitarioPeps);
+        detalle.setSubtotal(subtotal);
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(detalleRepository.save(detalle));
-    }
+        DetalleVenta guardado = detalleRepository.save(detalle);
 
-    private boolean esPositivo(Number valor) {
-        return valor != null && new BigDecimal(valor.toString()).compareTo(BigDecimal.ZERO) > 0;
+        BigDecimal totalActual = venta.getTotalVenta() != null ? venta.getTotalVenta() : BigDecimal.ZERO;
+        venta.setTotalVenta(totalActual.add(subtotal).setScale(2, RoundingMode.HALF_UP));
+        ventaRepository.save(venta);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(guardado);
     }
 }
