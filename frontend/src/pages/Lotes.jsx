@@ -3,12 +3,13 @@ import Swal from 'sweetalert2';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { API_URL } from '../config';
+import { authFetch } from '../utils/auth';
 
 const swalApp = Swal.mixin({
-  background: '#2A2A2A',
-  color: '#DEDEDE',
+  background: '#FFFFFF',
+  color: '#2D3748',
   confirmButtonColor: '#F25623',
-  cancelButtonColor: '#4D4D4D',
+  cancelButtonColor: '#E2E8F0',
   customClass: { popup: 'swal-custom-border' }
 });
 
@@ -44,10 +45,10 @@ export default function Lotes() {
       const headers = { 'Authorization': `Bearer ${token}` };
 
       const [prodRes, lotesRes, provRes, ordRes] = await Promise.all([
-        fetch(`${API_URL}/api/productos?page=0&size=100`, { headers }),
-        fetch(`${API_URL}/api/lotes`, { headers }),
-        fetch(`${API_URL}/api/proveedores`, { headers }),
-        fetch(`${API_URL}/api/ordenes/pendientes`, { headers })
+        authFetch(`${API_URL}/api/productos?page=0&size=100`, { headers }),
+        authFetch(`${API_URL}/api/lotes`, { headers }),
+        authFetch(`${API_URL}/api/proveedores`, { headers }),
+        authFetch(`${API_URL}/api/ordenes/pendientes`, { headers })
       ]);
 
       if (prodRes.ok) setProductos((await prodRes.json()).content || await prodRes.json());
@@ -82,7 +83,7 @@ export default function Lotes() {
         precioCompra: parseFloat(formData.precioCompra)
       };
 
-      const response = await fetch(`${API_URL}/api/lotes`, {
+      const response = await authFetch(`${API_URL}/api/lotes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify(payload)
@@ -115,7 +116,7 @@ export default function Lotes() {
     if (result.isConfirmed) {
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch(`${API_URL}/api/ordenes/${orden.idOrden}/recibir`, {
+        const response = await authFetch(`${API_URL}/api/ordenes/${orden.idOrden}/recibir`, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -174,7 +175,7 @@ export default function Lotes() {
         }))
       };
 
-      const response = await fetch(`${API_URL}/api/ordenes/crear`, {
+      const response = await authFetch(`${API_URL}/api/ordenes/crear`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify(payload)
@@ -295,7 +296,7 @@ export default function Lotes() {
                 </select>
               </div>
 
-              <div style={{ backgroundColor: 'rgba(0,0,0,0.15)', padding: '16px', borderRadius: '8px', marginBottom: '20px', border: '1px dashed var(--border-color)' }}>
+              <div style={{ backgroundColor: 'var(--bg-main)', padding: '16px', borderRadius: '8px', marginBottom: '20px', border: '1px dashed var(--border-color)' }}>
                 <label style={{ display: 'block', color: 'var(--text-main)', fontSize: '0.9rem', marginBottom: '12px', fontWeight: '600' }}>Agregar Artículo</label>
                 <select value={prodSeleccionadoOrden} onChange={(e) => setProdSeleccionadoOrden(e.target.value)} style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', marginBottom: '12px' }}>
                   <option value="">Seleccione producto...</option>
@@ -371,7 +372,7 @@ export default function Lotes() {
                       {/* BOTÓN CON ICONO SVG NATIVO */}
                       <button 
                         onClick={() => descargarPDF(orden)} 
-                        style={{ flex: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px', backgroundColor: 'transparent', color: '#DEDEDE', border: '1px solid #4D4D4D', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', transition: 'all 0.2s' }}
+                        style={{ flex: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px', backgroundColor: 'transparent', color: 'var(--text-main)', border: '1px solid var(--border-color)', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', transition: 'all 0.2s' }}
                         onMouseOver={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)'; }}
                         onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                       >
@@ -424,7 +425,7 @@ export default function Lotes() {
         </div>
 
         <div style={{ flex: '1.5', backgroundColor: 'var(--bg-panel)', borderRadius: '12px', border: '1px solid var(--border-color)', overflow: 'hidden', position: 'sticky', top: '24px' }}>
-          <div style={{ padding: '20px', borderBottom: '1px solid var(--border-color)', backgroundColor: 'rgba(0,0,0,0.1)' }}>
+          <div style={{ padding: '20px', borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)' }}>
             <h2 style={{ margin: 0, color: 'var(--text-main)', fontSize: '1.1rem' }}>Últimas Entradas Registradas</h2>
           </div>
           

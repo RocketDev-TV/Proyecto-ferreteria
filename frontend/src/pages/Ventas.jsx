@@ -4,10 +4,10 @@ import { API_URL } from '../config';
 import { authFetch, getSession } from '../utils/auth';
 
 const swalApp = Swal.mixin({
-  background: '#2A2A2A',
-  color: '#DEDEDE',
+  background: '#FFFFFF',
+  color: '#2D3748',
   confirmButtonColor: '#F25623',
-  cancelButtonColor: '#4D4D4D',
+  cancelButtonColor: '#E2E8F0',
   customClass: { popup: 'swal-custom-border' }
 });
 
