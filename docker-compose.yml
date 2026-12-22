@@ -12,6 +12,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/script_inicial.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   backend:
     build: ./backend
@@ -20,15 +25,22 @@ services:
     ports:
       - "${SPRING_PORT}:8080"
     environment:
-      # Ahora Spring toma la ruta exacta según lo que haya en el .env (Local o Supabase)
       - SPRING_DATASOURCE_URL=${DB_URL}
       - SPRING_DATASOURCE_USERNAME=${DB_USER}
       - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
       - SPRING_JPA_HIBERNATE_DDL_AUTO=validate
-    # depends_on: db <- (Opcional: puedes quitar esto si vas a usar Supabase 100% del tiempo, pero déjalo si usan el local)
+      - JWT_SECRET=${JWT_SECRET:?Debes definir JWT_SECRET en .env (min 32 caracteres)}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:80,http://localhost:3000}
+    depends_on:
+      db:
+        condition: service_healthy
+      # Si algún día migran 100% a Supabase y dejan de levantar 'db', quiten depends_on y muevan db/backup-worker a un profile.
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL}
     container_name: ferreteria-frontend
     restart: always
     ports:
@@ -42,11 +54,26 @@ services:
     restart: always
     environment:
       PGPASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_DB: ${DB_NAME}
     volumes:
       - ./db/backups:/backups
-    command: /bin/sh -c "while true; do sleep 43200; pg_dump -h db -U ${DB_USER} ${DB_NAME} > /backups/respaldo_$$(date +%Y%m%d_%H%M%S).sql; echo 'Respaldo exitoso'; done"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    command: >
+      /bin/sh -c '
+      while true; do
+        FILE="/backups/respaldo_$$(date +%Y%m%d_%H%M%S).sql";
+        if pg_dump -h db -U "$$POSTGRES_USER" "$$POSTGRES_DB" > "$$FILE.tmp"; then
+          mv "$$FILE.tmp" "$$FILE";
+          echo "[OK] Respaldo creado: $$FILE";
+        else
+          rm -f "$$FILE.tmp";
+          echo "[ERROR] Falló pg_dump en $$(date)" >&2;
+        fi;
+        sleep 43200;
+      done'
 
 volumes:
   pgdata:

@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
+import { API_URL } from '../config';
+import { authFetch } from '../utils/auth';
 
 const swalApp = Swal.mixin({
-  background: '#2A2A2A',
-  color: '#DEDEDE',
+  background: '#FFFFFF',
+  color: '#2D3748',
   confirmButtonColor: '#F25623',
-  cancelButtonColor: '#4D4D4D',
+  cancelButtonColor: '#E2E8F0',
   customClass: { popup: 'swal-custom-border' }
 });
 
@@ -31,7 +33,7 @@ export default function Proveedores() {
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8080/api/proveedores', {
+      const response = await authFetch(`${API_URL}/api/proveedores`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (response.ok) {
@@ -80,7 +82,7 @@ export default function Proveedores() {
     if (result.isConfirmed) {
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch(`http://localhost:8080/api/proveedores/${id}`, {
+        const response = await authFetch(`${API_URL}/api/proveedores/${id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -104,10 +106,10 @@ export default function Proveedores() {
     try {
       const token = localStorage.getItem('token');
       const url = editingProv 
-        ? `http://localhost:8080/api/proveedores/${editingProv.idProveedor}` 
-        : 'http://localhost:8080/api/proveedores';
+        ? `${API_URL}/api/proveedores/${editingProv.idProveedor}` 
+        : `${API_URL}/api/proveedores`;
       
-      const response = await fetch(url, {
+      const response = await authFetch(url, {
         method: editingProv ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -149,7 +151,7 @@ export default function Proveedores() {
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
-              <tr style={{ backgroundColor: 'rgba(0,0,0,0.2)', borderBottom: '1px solid var(--border-color)' }}>
+              <tr style={{ backgroundColor: 'var(--bg-main)', borderBottom: '1px solid var(--border-color)' }}>
                 <th style={{ padding: '16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '0.85rem', textTransform: 'uppercase' }}>ID</th>
                 <th style={{ padding: '16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '0.85rem', textTransform: 'uppercase' }}>Razón Social / Nombre</th>
                 <th style={{ padding: '16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '0.85rem', textTransform: 'uppercase' }}>Contacto</th>

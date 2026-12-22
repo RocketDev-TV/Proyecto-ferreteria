@@ -1,5 +1,6 @@
 package com.ferreteria.ferreteria_backend.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 @Entity
@@ -11,7 +12,6 @@ public class Usuario {
     @Column(name = "id_usuario")
     private Integer idUsuario;
 
-    // Aquí mapeamos la llave foránea fk_rol
     @ManyToOne
     @JoinColumn(name = "id_rol", nullable = false)
     private Rol rol;
@@ -22,12 +22,12 @@ public class Usuario {
     @Column(name = "nombre_usuario", nullable = false, unique = true, length = 70)
     private String nombreUsuario;
 
+    @JsonIgnore
     @Column(name = "contrasena", nullable = false, length = 255)
     private String contrasena;
 
     public Usuario() {}
 
-    // Getters y Setters
     public Integer getIdUsuario() { return idUsuario; }
     public void setIdUsuario(Integer idUsuario) { this.idUsuario = idUsuario; }
     public Rol getRol() { return rol; }

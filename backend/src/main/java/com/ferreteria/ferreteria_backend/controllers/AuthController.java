@@ -13,7 +13,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "*")
 public class AuthController {
 
     @Autowired private UsuarioRepository usuarioRepository;
@@ -21,22 +20,24 @@ public class AuthController {
     @Autowired private PasswordEncoder passwordEncoder;
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody AuthDTO dto) { // Cambiamos <String> por <?>
-        return usuarioRepository.findByNombreUsuario(dto.nombreUsuario())
+    public ResponseEntity<?> login(@RequestBody AuthDTO dto) {
+        if (dto == null || dto.nombreUsuario() == null || dto.contrasena() == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Usuario y contraseña requeridos"));
+        }
+
+        String username = dto.nombreUsuario().trim();
+        return usuarioRepository.findByNombreUsuario(username)
             .filter(u -> passwordEncoder.matches(dto.contrasena(), u.getContrasena()))
             .map(u -> {
-                // Armamos el paquete JSON que React está esperando
-                Map<String, String> response = new HashMap<>();
-                response.put("token", jwtUtil.generarToken(u.getNombreUsuario()));
+                String rol = u.getRol().getTipoRol();
+                Map<String, Object> response = new HashMap<>();
+                response.put("token", jwtUtil.generarToken(u.getNombreUsuario(), rol, u.getIdUsuario()));
+                response.put("idUsuario", u.getIdUsuario());
+                response.put("nombreUsuario", u.getNombreUsuario());
                 response.put("nombreCompleto", u.getNombreCompleto());
-                response.put("rol", u.getRol().getTipoRol());
-                
+                response.put("rol", rol);
                 return ResponseEntity.ok(response);
             })
-            .orElseGet(() -> {
-                Map<String, String> error = new HashMap<>();
-                error.put("error", "Credenciales incorrectas");
-                return ResponseEntity.status(401).body(error);
-            });
+            .orElseGet(() -> ResponseEntity.status(401).body(Map.of("error", "Credenciales incorrectas")));
     }
 }

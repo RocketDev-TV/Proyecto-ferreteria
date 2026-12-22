@@ -1,15 +1,17 @@
 import { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
+import { API_URL } from '../config';
+import { authFetch } from '../utils/auth';
 import { 
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine, Legend 
 } from 'recharts';
 
 // Configuramos el estilo corporativo oscuro para todas las alertas
 const swalApp = Swal.mixin({
-  background: '#2A2A2A',
-  color: '#DEDEDE',
+  background: '#FFFFFF',
+  color: '#2D3748',
   confirmButtonColor: '#F25623',
-  cancelButtonColor: '#4D4D4D',
+  cancelButtonColor: '#E2E8F0',
   customClass: {
     popup: 'swal-custom-border'
   }
@@ -59,7 +61,7 @@ export default function Inventario() {
     setError('');
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8080/api/productos?page=${paginaActual}&size=10`, {
+      const response = await authFetch(`${API_URL}/api/productos?page=${paginaActual}&size=10`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (response.ok) {
@@ -79,7 +81,7 @@ export default function Inventario() {
   const fetchCategorias = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8080/api/categorias', {
+      const response = await authFetch(`${API_URL}/api/categorias`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (response.ok) {
@@ -95,7 +97,7 @@ export default function Inventario() {
   const fetchLotes = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8080/api/lotes', {
+      const response = await authFetch(`${API_URL}/api/lotes`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (response.ok) {
@@ -113,7 +115,7 @@ export default function Inventario() {
     const lotesDelProducto = lotes.filter(l => l.producto?.idProducto === producto.idProducto);
     
     if (lotesDelProducto.length === 0) {
-      return { status: 'UNKNOWN', margen: 0, costo: 0, color: '#4D4D4D', label: 'N/A' };
+      return { status: 'UNKNOWN', margen: 0, costo: 0, color: 'var(--text-muted)', label: 'N/A' };
     }
 
     const loteMasReciente = lotesDelProducto.sort((a, b) => b.idLote - a.idLote)[0];
@@ -188,11 +190,11 @@ export default function Inventario() {
       };
 
       const url = editingProduct 
-        ? `http://localhost:8080/api/productos/${editingProduct.idProducto}` 
-        : 'http://localhost:8080/api/productos';
+        ? `${API_URL}/api/productos/${editingProduct.idProducto}` 
+        : `${API_URL}/api/productos`;
       const method = editingProduct ? 'PUT' : 'POST';
 
-      const response = await fetch(url, {
+      const response = await authFetch(url, {
         method: method,
         headers: {
           'Content-Type': 'application/json',
@@ -254,7 +256,7 @@ export default function Inventario() {
       if (result.isConfirmed) {
         try {
           const token = localStorage.getItem('token');
-          const response = await fetch(`http://localhost:8080/api/productos/${producto.idProducto}`, {
+          const response = await authFetch(`${API_URL}/api/productos/${producto.idProducto}`, {
             method: 'DELETE',
             headers: { 'Authorization': `Bearer ${token}` }
           });
@@ -322,7 +324,7 @@ export default function Inventario() {
       <div style={{ backgroundColor: 'var(--bg-panel)', border: '1px solid var(--border-color)', borderRadius: '10px', overflow: 'hidden' }}>
         
         {/* Barra de Filtros */}
-        <div style={{ padding: '16px', borderBottom: '1px solid var(--border-color)', display: 'flex', gap: '16px', backgroundColor: 'rgba(0,0,0,0.1)' }}>
+        <div style={{ padding: '16px', borderBottom: '1px solid var(--border-color)', display: 'flex', gap: '16px', backgroundColor: 'var(--bg-main)' }}>
           <input 
             type="text" 
             placeholder="Buscar por SKU o Nombre..." 
@@ -350,7 +352,7 @@ export default function Inventario() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
-                <tr style={{ backgroundColor: 'rgba(0,0,0,0.2)', borderBottom: '1px solid var(--border-color)' }}>
+                <tr style={{ backgroundColor: 'var(--bg-main)', borderBottom: '1px solid var(--border-color)' }}>
                   <th onClick={() => requestSort('idProducto')} style={{ padding: '16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '0.85rem', textTransform: 'uppercase', cursor: 'pointer', userSelect: 'none' }}>
                     SKU {getSortIndicator('idProducto')}
                   </th>
@@ -559,13 +561,13 @@ export default function Inventario() {
                         CostoProveedor: l.precioCompra || 0
                       };
                     })} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#4D4D4D" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                       <XAxis dataKey="fecha" stroke="#999" fontSize={11} tickLine={false} axisLine={false} />
                       <YAxis stroke="#999" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(val) => `$${val}`} />
                       
                       {/* CORRECCIÓN DEL TOOLTIP AQUÍ */}
                       <RechartsTooltip 
-                        contentStyle={{ backgroundColor: '#2A2A2A', borderColor: '#4D4D4D', color: '#DEDEDE', borderRadius: '8px' }}
+                        contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', color: '#2D3748', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
                         formatter={(value) => [`$${Number(value).toFixed(2)}`, 'Costo Proveedor']}
                       />
                       <Legend wrapperStyle={{ fontSize: '0.85rem' }} />

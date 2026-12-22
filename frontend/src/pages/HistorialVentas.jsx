@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
+import { API_URL } from '../config';
+import { authFetch } from '../utils/auth';
 
 const swalApp = Swal.mixin({
-  background: '#2A2A2A',
-  color: '#DEDEDE',
+  background: '#FFFFFF',
+  color: '#2D3748',
   confirmButtonColor: '#F25623',
-  cancelButtonColor: '#4D4D4D',
+  cancelButtonColor: '#E2E8F0',
   customClass: { popup: 'swal-custom-border' }
 });
 
@@ -35,8 +37,8 @@ export default function HistorialVentas() {
       const headers = { 'Authorization': `Bearer ${token}` };
 
       const [ventasRes, detallesRes] = await Promise.all([
-        fetch('http://localhost:8080/api/ventas', { headers }),
-        fetch('http://localhost:8080/api/ventas/detalles', { headers })
+        authFetch(`${API_URL}/api/ventas`, { headers }),
+        authFetch(`${API_URL}/api/ventas/detalles`, { headers })
       ]);
 
       if (ventasRes.ok && detallesRes.ok) {
@@ -105,7 +107,7 @@ export default function HistorialVentas() {
         <p style="margin: 5px 0 15px 0; color: #999; font-size: 0.9rem;">Fecha: ${formatearFecha(venta.fechaVenta)}</p>
         <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
           <thead>
-            <tr style="border-bottom: 1px solid #4D4D4D; color: #999;">
+            <tr style="border-bottom: 1px solid #E2E8F0; color: #718096;">
               <th style="padding: 8px 0; text-align: left;">Producto</th>
               <th style="padding: 8px 0; text-align: center;">Cant</th>
               <th style="padding: 8px 0; text-align: right;">Subtotal</th>
@@ -115,7 +117,7 @@ export default function HistorialVentas() {
     `;
     itemsVenta.forEach(item => {
       htmlTabla += `
-        <tr style="border-bottom: 1px dashed #4D4D4D;">
+        <tr style="border-bottom: 1px dashed #E2E8F0;">
           <td style="padding: 8px 0;">${item.producto.nombre}</td>
           <td style="padding: 8px 0; text-align: center;">${item.cantidad}</td>
           <td style="padding: 8px 0; text-align: right;">$${item.subtotal.toFixed(2)}</td>
@@ -306,7 +308,7 @@ export default function HistorialVentas() {
       {/* Contenedor Principal de la Tabla */}
       <div style={{ backgroundColor: 'var(--bg-panel)', border: '1px solid var(--border-color)', borderRadius: '10px', overflow: 'hidden' }}>
         
-        <div style={{ padding: '16px', borderBottom: '1px solid var(--border-color)', backgroundColor: 'rgba(0,0,0,0.1)' }}>
+        <div style={{ padding: '16px', borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)' }}>
           <input 
             type="text" 
             placeholder="Filtrar resultados por Folio o Cajero..." 
@@ -323,7 +325,7 @@ export default function HistorialVentas() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
-                <tr style={{ backgroundColor: 'rgba(0,0,0,0.2)', borderBottom: '1px solid var(--border-color)' }}>
+                <tr style={{ backgroundColor: 'var(--bg-main)', borderBottom: '1px solid var(--border-color)' }}>
                   <th onClick={() => requestSort('idVenta')} style={{ padding: '16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '0.85rem', textTransform: 'uppercase', cursor: 'pointer', userSelect: 'none' }}>
                     Folio {getSortIndicator('idVenta')}
                   </th>

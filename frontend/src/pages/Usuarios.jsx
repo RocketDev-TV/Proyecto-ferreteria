@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
+import { API_URL } from '../config';
+import { authFetch } from '../utils/auth';
 
 const swalApp = Swal.mixin({
-  background: '#2A2A2A',
-  color: '#DEDEDE',
+  background: '#FFFFFF',
+  color: '#2D3748',
   confirmButtonColor: '#F25623',
-  cancelButtonColor: '#4D4D4D',
+  cancelButtonColor: '#E2E8F0',
   customClass: { popup: 'swal-custom-border' }
 });
 
@@ -17,12 +19,11 @@ export default function Usuarios() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   
-  // ¡NOMBRES ALINEADOS AL UsuarioDTO DE SPRING BOOT!
   const [formData, setFormData] = useState({
     nombreCompleto: '',
     nombreUsuario: '', 
     contrasena: '',
-    idRol: 2 // Asumiendo que 2 es Cajero en tu BD
+    idRol: 2
   });
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function Usuarios() {
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8080/api/usuarios', {
+      const response = await authFetch(`${API_URL}/api/usuarios`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (response.ok) {
@@ -85,7 +86,7 @@ export default function Usuarios() {
     if (result.isConfirmed) {
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch(`http://localhost:8080/api/usuarios/${id}`, {
+        const response = await authFetch(`${API_URL}/api/usuarios/${id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -119,10 +120,10 @@ export default function Usuarios() {
     try {
       const token = localStorage.getItem('token');
       const url = editingUser 
-        ? `http://localhost:8080/api/usuarios/${editingUser.idUsuario}` 
-        : 'http://localhost:8080/api/usuarios';
+        ? `${API_URL}/api/usuarios/${editingUser.idUsuario}` 
+        : `${API_URL}/api/usuarios`;
       
-      const response = await fetch(url, {
+      const response = await authFetch(url, {
         method: editingUser ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -164,7 +165,7 @@ export default function Usuarios() {
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
-              <tr style={{ backgroundColor: 'rgba(0,0,0,0.2)', borderBottom: '1px solid var(--border-color)' }}>
+              <tr style={{ backgroundColor: 'var(--bg-main)', borderBottom: '1px solid var(--border-color)' }}>
                 <th style={{ padding: '16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '0.85rem', textTransform: 'uppercase' }}>ID</th>
                 <th style={{ padding: '16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '0.85rem', textTransform: 'uppercase' }}>Nombre Completo</th>
                 <th style={{ padding: '16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '0.85rem', textTransform: 'uppercase' }}>Credenciales</th>
