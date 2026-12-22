@@ -150,6 +150,7 @@ INSERT INTO Productos (id_categoria, nombre, descripcion, precio_venta_act, stoc
 
 INSERT INTO Lotes_Almacen (id_producto, id_proveedor, cantidad_inicial, cantidad_disponible, precio_compra) VALUES 
 (1, 1, 50.000, 50.000, 120.00),
+(2, 1, 16.000, 15.000, 600.00),
 (3, 3, 10.000, 10.000, 800.00);
 
 INSERT INTO Historial_Ventas (id_usuario, total_venta) VALUES 
@@ -161,7 +162,7 @@ INSERT INTO Detalle_Venta (id_venta, id_producto, cantidad, precio_unitario, pre
 
 -- Órdenes Pendientes de Prueba (Para que React las vea en la pestaña de Tránsito)
 INSERT INTO Ordenes_compra (id_proveedor, estado, total_estimado) VALUES 
-(1, 'ENVIADA', 12500.00),
+(1, 'ENVIADA', 9000.00),
 (3, 'ENVIADA', 4000.00);
 
 INSERT INTO Detalle_ordenes_compra (id_orden, id_producto, cantidad_solicitada, precio_unitario_esperado, subtotal) VALUES 

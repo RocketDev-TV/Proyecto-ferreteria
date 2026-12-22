@@ -16,7 +16,7 @@ Antes de mover archivos, asegúrate de que la PC de Cochi soporte y tenga config
 
 ## PASO 1: Archivos y Configuración (.env)
 
-1. Pasa la carpeta completa del proyecto a la PC (ej. `C:\Sistemas\FerreteriaCochi`).
+1. Pasa la carpeta completa del proyecto a la PC (ej. `C:\Sistemas\Ferreteria-150`).
 2. Crea manualmente la carpeta `db/backups` si no existe (para evitar errores de permisos de volumen de Docker).
 3. Crea el archivo `.env` en la raíz del proyecto y pega **EXACTAMENTE** esto (ya corregido para Docker):
 
